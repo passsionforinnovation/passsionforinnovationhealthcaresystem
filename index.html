@@ -1,0 +1,1008 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>نظام إدارة المستشفيات التفاعلي | Interactive Hospital Management System</title>
+  <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" rel="stylesheet">
+  <style>
+    :root {
+      --primary-blue: #0284c7;
+      --primary-dark: #0f172a;
+      --turquoise: #0d9488;
+      --med-green: #10b981;
+      --bg-light: #f8fafc;
+      --panel-bg: #ffffff;
+      --border-color: #e2e8f0;
+      --text-main: #1e293b;
+      --text-muted: #64748b;
+      --danger-red: #ef4444;
+      --warning-amber: #f59e0b;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
+    }
+
+    body {
+      background-color: var(--bg-light);
+      color: var(--text-main);
+      min-height: 100vh;
+      display: flex;
+      overflow-x: hidden;
+    }
+
+    /* Background Canvas */
+    #bg-canvas {
+      position: fixed;
+      top: 0;
+      left: 0;
+      width: 100%;
+      height: 100%;
+      z-index: 0;
+      pointer-events: none;
+    }
+
+    /* Sidebar Layout */
+    .sidebar {
+      width: 260px;
+      background: #0f172a;
+      color: #fff;
+      display: flex;
+      flex-direction: column;
+      z-index: 10;
+      box-shadow: 4px 0 15px rgba(0,0,0,0.05);
+      flex-shrink: 0;
+      transition: all 0.3s ease;
+    }
+
+    .brand {
+      padding: 24px 20px;
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      border-bottom: 1px solid rgba(255,255,255,0.1);
+    }
+
+    .brand i {
+      font-size: 26px;
+      color: #38bdf8;
+    }
+
+    .brand h2 {
+      font-size: 18px;
+      font-weight: 700;
+      letter-spacing: 0.5px;
+      color: #ffffff;
+    }
+
+    .brand span {
+      display: block;
+      font-size: 11px;
+      color: #94a3b8;
+      font-weight: 400;
+    }
+
+    .nav-list {
+      list-style: none;
+      padding: 20px 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    .nav-item {
+      padding: 12px 16px;
+      border-radius: 8px;
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      cursor: pointer;
+      color: #94a3b8;
+      transition: all 0.2s ease;
+      font-size: 14px;
+      font-weight: 500;
+    }
+
+    .nav-item:hover {
+      background: rgba(255,255,255,0.05);
+      color: #f8fafc;
+    }
+
+    .nav-item.active {
+      background: var(--primary-blue);
+      color: #ffffff;
+      font-weight: 600;
+      box-shadow: 0 4px 12px rgba(2, 132, 199, 0.3);
+    }
+
+    .nav-item i {
+      font-size: 16px;
+      width: 20px;
+      text-align: center;
+    }
+
+    /* Main Content Area */
+    .main-content {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      z-index: 1;
+      height: 100vh;
+      overflow-y: auto;
+    }
+
+    header {
+      padding: 16px 32px;
+      background: var(--panel-bg);
+      border-bottom: 1px solid var(--border-color);
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      position: sticky;
+      top: 0;
+      z-index: 5;
+    }
+
+    .header-title h1 {
+      font-size: 20px;
+      color: var(--primary-dark);
+      font-weight: 700;
+    }
+
+    .header-status {
+      display: flex;
+      align-items: center;
+      gap: 20px;
+    }
+
+    .ecg-box {
+      width: 180px;
+      height: 36px;
+      background: #09131d;
+      border: 1px solid #1e293b;
+      border-radius: 6px;
+      position: relative;
+      overflow: hidden;
+    }
+
+    .live-badge {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 13px;
+      color: var(--med-green);
+      background: rgba(16, 185, 129, 0.08);
+      padding: 6px 14px;
+      border-radius: 20px;
+      border: 1px solid rgba(16, 185, 129, 0.2);
+      font-weight: 600;
+    }
+
+    .pulse-dot {
+      width: 8px;
+      height: 8px;
+      background: var(--med-green);
+      border-radius: 50%;
+      box-shadow: 0 0 8px var(--med-green);
+      animation: pulse 1.2s infinite;
+    }
+
+    @keyframes pulse {
+      0% { transform: scale(0.95); opacity: 0.7; }
+      50% { transform: scale(1.3); opacity: 1; }
+      100% { transform: scale(0.95); opacity: 0.7; }
+    }
+
+    .view-section {
+      padding: 28px 32px;
+      display: none;
+      animation: fadeIn 0.3s ease-in-out;
+    }
+
+    .view-section.active {
+      display: block;
+    }
+
+    @keyframes fadeIn {
+      from { opacity: 0; transform: translateY(6px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+
+    /* Live Stats Grid - Clickable */
+    .stats-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+      gap: 20px;
+      margin-bottom: 24px;
+    }
+
+    .stat-card {
+      background: var(--panel-bg);
+      border: 1px solid var(--border-color);
+      padding: 20px;
+      border-radius: 10px;
+      position: relative;
+      box-shadow: 0 1px 3px rgba(0,0,0,0.05);
+      cursor: pointer;
+      transition: all 0.2s ease;
+    }
+
+    .stat-card:hover {
+      transform: translateY(-4px);
+      box-shadow: 0 8px 20px rgba(0,0,0,0.08);
+      border-color: var(--primary-blue);
+    }
+
+    .stat-card .click-hint {
+      position: absolute;
+      top: 12px;
+      left: 12px;
+      font-size: 11px;
+      color: var(--primary-blue);
+      opacity: 0;
+      transition: opacity 0.2s;
+    }
+
+    .stat-card:hover .click-hint {
+      opacity: 1;
+    }
+
+    .stat-card .title {
+      font-size: 13px;
+      color: var(--text-muted);
+      margin-bottom: 6px;
+      font-weight: 500;
+    }
+
+    .stat-card .number {
+      font-size: 26px;
+      font-weight: 700;
+      color: var(--primary-dark);
+    }
+
+    .stat-card .trend {
+      font-size: 11px;
+      margin-top: 6px;
+      display: flex;
+      align-items: center;
+      gap: 4px;
+    }
+
+    .trend-up { color: var(--med-green); }
+    .trend-down { color: var(--danger-red); }
+
+    .stat-card i.bg-icon {
+      position: absolute;
+      left: 18px;
+      bottom: 18px;
+      font-size: 28px;
+      color: rgba(2, 132, 199, 0.12);
+    }
+
+    /* Tables & Cards */
+    .panel-box {
+      background: var(--panel-bg);
+      border: 1px solid var(--border-color);
+      border-radius: 10px;
+      padding: 24px;
+      margin-bottom: 24px;
+      box-shadow: 0 1px 3px rgba(0,0,0,0.03);
+      overflow-x: auto;
+    }
+
+    .panel-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 20px;
+    }
+
+    .panel-header h3 {
+      font-size: 16px;
+      color: var(--primary-dark);
+      font-weight: 700;
+    }
+
+    .btn {
+      background: var(--primary-blue);
+      color: #ffffff;
+      font-weight: 600;
+      border: none;
+      padding: 9px 18px;
+      border-radius: 6px;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      transition: background 0.2s;
+      font-size: 13px;
+    }
+
+    .btn:hover {
+      background: #0369a1;
+    }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      text-align: right;
+      min-width: 500px;
+    }
+
+    th, td {
+      padding: 12px 14px;
+      border-bottom: 1px solid var(--border-color);
+      font-size: 13.5px;
+    }
+
+    th {
+      color: var(--text-muted);
+      font-weight: 600;
+      background: #f8fafc;
+    }
+
+    tr:hover {
+      background: #f1f5f9;
+    }
+
+    .badge {
+      padding: 4px 10px;
+      border-radius: 12px;
+      font-size: 11.5px;
+      font-weight: 600;
+    }
+
+    .badge-success { background: #dcfce7; color: #15803d; }
+    .badge-pending { background: #fef3c7; color: #b45309; }
+    .badge-danger { background: #fee2e2; color: #b91c1c; }
+
+    /* Modals */
+    .modal {
+      display: none;
+      position: fixed;
+      top: 0; left: 0; width: 100%; height: 100%;
+      background: rgba(15, 23, 42, 0.6);
+      backdrop-filter: blur(4px);
+      z-index: 100;
+      justify-content: center;
+      align-items: center;
+      padding: 15px;
+    }
+
+    .modal.active { display: flex; }
+
+    .modal-content {
+      background: #ffffff;
+      border: 1px solid var(--border-color);
+      width: 580px;
+      max-width: 100%;
+      border-radius: 12px;
+      padding: 28px;
+      box-shadow: 0 10px 25px rgba(0,0,0,0.15);
+      max-height: 90vh;
+      overflow-y: auto;
+    }
+
+    .form-group {
+      margin-bottom: 16px;
+    }
+
+    .form-group label {
+      display: block;
+      margin-bottom: 6px;
+      font-size: 13px;
+      color: var(--text-main);
+      font-weight: 600;
+    }
+
+    .form-group input, .form-group select {
+      width: 100%;
+      padding: 10px;
+      background: #ffffff;
+      border: 1px solid var(--border-color);
+      border-radius: 6px;
+      color: var(--text-main);
+      outline: none;
+      font-size: 13.5px;
+    }
+
+    /* Reports Styles */
+    .reports-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(320px, 1fr));
+      gap: 20px;
+    }
+
+    .metric-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 10px 0;
+      border-bottom: 1px dashed var(--border-color);
+    }
+
+    .metric-row:last-child {
+      border-bottom: none;
+    }
+
+    .progress-bar-bg {
+      width: 100%;
+      height: 8px;
+      background: #e2e8f0;
+      border-radius: 4px;
+      overflow: hidden;
+      margin-top: 6px;
+    }
+
+    .progress-bar-fill {
+      height: 100%;
+      background: var(--primary-blue);
+      border-radius: 4px;
+    }
+
+    .live-log-container {
+      max-height: 200px;
+      overflow-y: auto;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .log-item {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      padding: 8px 12px;
+      background: #f8fafc;
+      border-radius: 6px;
+      font-size: 12.5px;
+      border-right: 3px solid var(--primary-blue);
+    }
+
+    .log-time {
+      color: var(--text-muted);
+      font-weight: 600;
+      font-size: 11px;
+    }
+
+    /* Responsive Design Adjustments */
+    @media (max-width: 768px) {
+      body {
+        flex-direction: column;
+      }
+      .sidebar {
+        width: 100% !important;
+        height: auto;
+      }
+      .nav-list {
+        flex-direction: row;
+        overflow-x: auto;
+        padding: 10px;
+        gap: 8px;
+      }
+      .nav-item {
+        padding: 8px 12px;
+        white-space: nowrap;
+        font-size: 12px;
+      }
+      .main-content {
+        height: auto;
+        overflow-y: visible;
+      }
+      header {
+        padding: 12px 16px;
+        flex-direction: column;
+        gap: 10px;
+        align-items: flex-start;
+      }
+      .header-status {
+        width: 100%;
+        justify-content: space-between;
+      }
+      .view-section {
+        padding: 16px;
+      }
+    }
+
+    @media (min-width: 769px) and (max-width: 1024px) {
+      .sidebar {
+        width: 220px !important;
+      }
+      .view-section {
+        padding: 20px;
+      }
+    }
+
+    @media (min-width: 1025px) {
+      .sidebar {
+        width: 260px !important;
+      }
+    }
+  </style>
+</head>
+<body>
+
+  <!-- Minimal Canvas Background -->
+  <canvas id="bg-canvas"></canvas>
+
+  <!-- Sidebar Navbar -->
+  <aside class="sidebar">
+    <div class="brand">
+      <i class="fa-solid fa-hospital"></i>
+      <div>
+        <h2>MED-CORE OS</h2>
+        <span>إصدار النظام v4.2</span>
+      </div>
+    </div>
+    <ul class="nav-list">
+      <li class="nav-item active" id="nav-patients" onclick="switchTab('patients', this)"><i class="fa-solid fa-user-injured"></i> المرضى</li>
+      <li class="nav-item" id="nav-doctors" onclick="switchTab('doctors', this)"><i class="fa-solid fa-user-md"></i> الأطباء</li>
+      <li class="nav-item" id="nav-appointments" onclick="switchTab('appointments', this)"><i class="fa-solid fa-calendar-check"></i> المواعيد</li>
+      <li class="nav-item" id="nav-records" onclick="switchTab('records', this)"><i class="fa-solid fa-file-medical"></i> السجلات الطبية</li>
+      <li class="nav-item" id="nav-billing" onclick="switchTab('billing', this)"><i class="fa-solid fa-file-invoice-dollar"></i> الحسابات والفواتير</li>
+      <li class="nav-item" id="nav-pharmacy" onclick="switchTab('pharmacy', this)"><i class="fa-solid fa-pills"></i> الصيدلية</li>
+      <li class="nav-item" id="nav-reports" onclick="switchTab('reports', this)"><i class="fa-solid fa-chart-line"></i> التقارير والتحليلات</li>
+    </ul>
+  </aside>
+
+  <!-- Main Content Area -->
+  <main class="main-content">
+    <header>
+      <div class="header-title">
+        <h1 id="page-title">إدارة المرضى</h1>
+      </div>
+      <div class="header-status">
+        <div class="ecg-box"><canvas id="ecg-canvas"></canvas></div>
+        <div class="live-badge"><span class="pulse-dot"></span> النظام يعمل بثبات</div>
+      </div>
+    </header>
+
+    <!-- Top Key Metrics Dashboard (Clickable) -->
+    <div style="padding: 24px 32px 0 32px;">
+      <div class="stats-grid">
+        
+        <!-- Total Patients Card -->
+        <div class="stat-card" onclick="switchTab('patients', document.getElementById('nav-patients'))">
+          <span class="click-hint"><i class="fa-solid fa-arrow-left"></i> عرض التفاصيل</span>
+          <i class="fa-solid fa-bed-pulse bg-icon"></i>
+          <div class="title">إجمالي المرضى</div>
+          <div class="number" id="counter-patients">1,248</div>
+          <div class="trend trend-up"><i class="fa-solid fa-arrow-up"></i> +4.2% عن الشهر الماضي</div>
+        </div>
+
+        <!-- Emergency Card -->
+        <div class="stat-card" onclick="openEmergencyModal()">
+          <span class="click-hint"><i class="fa-solid fa-arrow-left"></i> عرض التفاصيل</span>
+          <i class="fa-solid fa-truck-medical bg-icon"></i>
+          <div class="title">حالات الطوارئ والحرجة</div>
+          <div class="number" id="counter-emergency" style="color: var(--danger-red);">14</div>
+          <div class="trend trend-down"><i class="fa-solid fa-circle-exclamation"></i> 3 حالات تحتاج تدخل عاجل</div>
+        </div>
+
+        <!-- Doctors Card -->
+        <div class="stat-card" onclick="switchTab('doctors', document.getElementById('nav-doctors'))">
+          <span class="click-hint"><i class="fa-solid fa-arrow-left"></i> عرض التفاصيل</span>
+          <i class="fa-solid fa-user-doctor bg-icon"></i>
+          <div class="title">الأطباء المناوبون</div>
+          <div class="number" id="counter-doctors" style="color: var(--med-green);">42</div>
+          <div class="trend trend-up"><i class="fa-solid fa-check"></i> تغطية تامة 100%</div>
+        </div>
+
+        <!-- Revenue Card -->
+        <div class="stat-card" onclick="switchTab('billing', document.getElementById('nav-billing'))">
+          <span class="click-hint"><i class="fa-solid fa-arrow-left"></i> عرض التفاصيل</span>
+          <i class="fa-solid fa-wallet bg-icon"></i>
+          <div class="title">إيرادات اليوم (SAR)</div>
+          <div class="number" id="counter-revenue" style="color: var(--primary-blue);">87,356</div>
+          <div class="trend trend-up"><i class="fa-solid fa-arrow-up"></i> +8.5% مقارنة بأمس</div>
+        </div>
+
+      </div>
+    </div>
+
+    <!-- 1. PATIENTS MODULE -->
+    <section id="patients" class="view-section active">
+      <div class="panel-box">
+        <div class="panel-header">
+          <h3>قائمة المرضى المسجلين</h3>
+          <button class="btn" onclick="openModal()"><i class="fa-solid fa-plus"></i> تسجيل مريض جديد</button>
+        </div>
+        <table>
+          <thead>
+            <tr>
+              <th>معرف المريض</th>
+              <th>اسم المريض</th>
+              <th>العمر</th>
+              <th>الحالة الصحية</th>
+              <th>القسم</th>
+              <th>الحالة</th>
+            </tr>
+          </thead>
+          <tbody id="patients-table-body">
+            <tr>
+              <td>#PT-9081</td>
+              <td>محمد العتيبي</td>
+              <td>34</td>
+              <td>استقرار عام</td>
+              <td>الباطنية</td>
+              <td><span class="badge badge-success">منوم</span></td>
+            </tr>
+            <tr>
+              <td>#PT-9082</td>
+              <td>سارة الشمري</td>
+              <td>28</td>
+              <td>تحتاج متابعة</td>
+              <td>النساء والتوليد</td>
+              <td><span class="badge badge-pending">تحت التحاليل</span></td>
+            </tr>
+            <tr>
+              <td>#PT-9083</td>
+              <td>خالد القحطاني</td>
+              <td>52</td>
+              <td>مراقبة مشددة</td>
+              <td>العناية المركزة</td>
+              <td><span class="badge badge-danger">حرج</span></td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- 2. DOCTORS MODULE -->
+    <section id="doctors" class="view-section">
+      <div class="panel-box">
+        <h3>طاقم الأطباء والاستشاريين</h3>
+        <table style="margin-top: 15px;">
+          <thead>
+            <tr><th>اسم الطبيب</th><th>التخصص</th><th>رقم الغرفة / العيادة</th><th>حالة التواجد</th></tr>
+          </thead>
+          <tbody>
+            <tr><td>د. أحمد السالم</td><td>جراحة عامة</td><td>301-A</td><td><span class="badge badge-danger">في غرفة العمليات</span></td></tr>
+            <tr><td>د. نورا الشهري</td><td>أطفال</td><td>104-B</td><td><span class="badge badge-success">متاحة بالعيادة</span></td></tr>
+            <tr><td>د. فيصل العمري</td><td>باطنية وقلب</td><td>202-C</td><td><span class="badge badge-pending">في استراحة الطاقم</span></td></tr>
+            <tr><td>د. ريم الجهني</td><td>طوارئ وإصابات</td><td>ER-1</td><td><span class="badge badge-danger">مناوب طوارئ</span></td></tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- 3. APPOINTMENTS MODULE -->
+    <section id="appointments" class="view-section">
+      <div class="panel-box">
+        <h3>جدول المواعيد اليومية</h3>
+        <table style="margin-top: 15px;">
+          <thead>
+            <tr><th>الوقت</th><th>اسم المريض</th><th>الطبيب المعالج</th><th>العيادة</th><th>الحالة</th></tr>
+          </thead>
+          <tbody>
+            <tr><td>10:30 صباحاً</td><td>فهد الدوسري</td><td>د. نورا الشهري</td><td>عيادة الأطفال</td><td><span class="badge badge-success">مؤكد</span></td></tr>
+            <tr><td>11:15 صباحاً</td><td>منال الحربي</td><td>د. فيصل العمري</td><td>القلب والباطنية</td><td><span class="badge badge-pending">بانتظار الدخول</span></td></tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- 4. MEDICAL RECORDS MODULE -->
+    <section id="records" class="view-section">
+      <div class="panel-box">
+        <h3>السجلات الطبية الإلكترونية EHR</h3>
+        <p style="color: var(--text-muted); font-size: 13px; margin-top: 6px;">عرض وتحميل الملفات الطبية الشاملة، التقارير الإشعاعية والتحاليل المخبرية.</p>
+        <table style="margin-top: 15px;">
+          <thead>
+            <tr><th>رقم السجل</th><th>اسم المريض</th><th>تاريخ آخر تحديث</th><th>نوع التقرير</th><th>الإجراء</th></tr>
+          </thead>
+          <tbody>
+            <tr><td>#REC-1022</td><td>سارة الشمري</td><td>اليوم 08:30 صباحاً</td><td>تخطيط قلب + دم شامل</td><td><button class="btn" style="padding: 4px 10px; font-size: 11px;"><i class="fa-solid fa-download"></i> تحميل PDF</button></td></tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- 5. BILLING MODULE -->
+    <section id="billing" class="view-section">
+      <div class="panel-box">
+        <h3>إدارة الحسابات والفواتير</h3>
+        <table style="margin-top: 15px;">
+          <thead>
+            <tr><th>رقم الفاتورة</th><th>المريض</th><th>المبلغ الإجمالي</th><th>طريقة الدفع / التأمين</th><th>الحالة</th></tr>
+          </thead>
+          <tbody>
+            <tr><td>#INV-4091</td><td>محمد العتيبي</td><td>1,250 SAR</td><td>تأمين تكافل (تغطية 100%)</td><td><span class="badge badge-success">مدفوعة بالكامل</span></td></tr>
+            <tr><td>#INV-4092</td><td>سارة الشمري</td><td>450 SAR</td><td>نقدي (كاش)</td><td><span class="badge badge-pending">معلقة</span></td></tr>
+            <tr><td>#INV-4093</td><td>خالد القحطاني</td><td>14,800 SAR</td><td>تأمين بوبا</td><td><span class="badge badge-pending">بانتظار الموافقة</span></td></tr>
+            <tr><td>#INV-4094</td><td>فهد الدوسري</td><td>3,200 SAR</td><td>بطاقة مدى</td><td><span class="badge badge-success">مدفوعة</span></td></tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- 6. PHARMACY MODULE -->
+    <section id="pharmacy" class="view-section">
+      <div class="panel-box">
+        <h3>مخزون الأدوية والصيدلية</h3>
+        <table style="margin-top: 15px;">
+          <thead>
+            <tr><th>اسم الدواء</th><th>التصنيف</th><th>الكمية المتاحة</th><th>حد التنبيه</th><th>حالة المخزون</th></tr>
+          </thead>
+          <tbody>
+            <tr><td>Paracetamol 500mg</td><td>مسكن ومخفض حرارة</td><td>1,420 علبة</td><td>200 علبة</td><td><span class="badge badge-success">متوفر بكثرة</span></td></tr>
+            <tr><td>Insulin Rapid 100IU</td><td>هرمون إنسولين</td><td>12 أمبولة</td><td>50 أمبولة</td><td><span class="badge badge-danger">مخزون منخفض جداً</span></td></tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- 7. DETAILED LIVE REPORTS MODULE -->
+    <section id="reports" class="view-section">
+      <div class="reports-grid" style="margin-bottom: 20px;">
+        <div class="panel-box">
+          <div class="panel-header">
+            <h3><i class="fa-solid fa-chart-pie" style="color:var(--primary-blue)"></i> إشغال الأسرّة والأقسام</h3>
+          </div>
+          <div class="metric-row">
+            <span>نسبة إشغال الأسرة العامة:</span>
+            <strong>82% (410 من 500 سرير)</strong>
+          </div>
+          <div class="progress-bar-bg"><div class="progress-bar-fill" style="width: 82%;"></div></div>
+
+          <div class="metric-row" style="margin-top: 15px;">
+            <span>العناية المركزة (ICU):</span>
+            <strong style="color: var(--danger-red);">94% (47 من 50 سرير)</strong>
+          </div>
+          <div class="progress-bar-bg"><div class="progress-bar-fill" style="width: 94%; background: var(--danger-red);"></div></div>
+        </div>
+
+        <div class="panel-box">
+          <div class="panel-header">
+            <h3><i class="fa-solid fa-clock" style="color:var(--primary-blue)"></i> مؤشرات وقت الانتظار</h3>
+          </div>
+          <div class="metric-row">
+            <span>متوسط انتظار الطوارئ:</span>
+            <strong style="color: var(--med-green);">14 دقيقة</strong>
+          </div>
+          <div class="metric-row">
+            <span>معدل رضا المراجعين:</span>
+            <strong>96.4% ممتاز</strong>
+          </div>
+        </div>
+      </div>
+    </section>
+
+  </main>
+
+  <!-- Emergency Modal Details (تفاصيل حالات الطوارئ) -->
+  <div class="modal" id="emergencyModal">
+    <div class="modal-content">
+      <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 16px;">
+        <h3 style="color: var(--danger-red); font-size: 18px;"><i class="fa-solid fa-truck-medical"></i> الحالات الحرجة الحالية (14 حالة)</h3>
+        <button onclick="closeEmergencyModal()" style="background: none; border: none; font-size: 18px; cursor: pointer; color: var(--text-muted);">&times;</button>
+      </div>
+      <p style="font-size: 13px; color: var(--text-muted); margin-bottom: 15px;">أبرز 3 حالات حرجة تتطلب متابعة فورية من الطاقم الطبي:</p>
+      
+      <table>
+        <thead>
+          <tr>
+            <th>رقم الحالة</th>
+            <th>نوع الحالة</th>
+            <th>القسم / الغرفة</th>
+            <th>الحرجة</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr style="background: rgba(239, 68, 68, 0.05);">
+            <td>#ER-881</td>
+            <td>أزمة قلبيّة حادة (STEMI)</td>
+            <td>العناية المركزة 1 / د. أحمد</td>
+            <td><span class="badge badge-danger">حرج للغاية</span></td>
+          </tr>
+          <tr style="background: rgba(239, 68, 68, 0.05);">
+            <td>#ER-882</td>
+            <td>هبوط حاد بالدورة الدموية</td>
+            <td>الطوارئ 3 / د. ريم</td>
+            <td><span class="badge badge-danger">حرج</span></td>
+          </tr>
+          <tr style="background: rgba(239, 68, 68, 0.05);">
+            <td>#ER-883</td>
+            <td>حساسية مفرطة وصعوبة تنفس</td>
+            <td>الطوارئ 2 / د. ريم</td>
+            <td><span class="badge badge-danger">حرج</span></td>
+          </tr>
+          <tr>
+            <td>#ER-884</td>
+            <td>كسور متعددة إثر حادث مروري</td>
+            <td>قسم الجراحة 4</td>
+            <td><span class="badge badge-pending">مستقر نسبياً</span></td>
+          </tr>
+        </tbody>
+      </table>
+
+      <div style="margin-top: 20px; text-align: left;">
+        <button class="btn" style="background: var(--primary-dark);" onclick="closeEmergencyModal()">إغلاق النافذة</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal Patient Registration -->
+  <div class="modal" id="patientModal">
+    <div class="modal-content">
+      <h3 style="margin-bottom: 16px; color: var(--primary-dark); font-size: 18px;">تسجيل مريض جديد</h3>
+      <form id="addPatientForm">
+        <div class="form-group">
+          <label>اسم المريض الثلاثي</label>
+          <input type="text" id="pName" required placeholder="مثال: عبد الله محمد الشمري">
+        </div>
+        <div class="form-group">
+          <label>العمر</label>
+          <input type="number" id="pAge" required placeholder="30">
+        </div>
+        <div class="form-group">
+          <label>الحالة الصحية / التشخيص الأولي</label>
+          <input type="text" id="pCondition" required placeholder="ارتفاع ضغط / آلام بالصدر...">
+        </div>
+        <div class="form-group">
+          <label>القسم الطبي المطلوب</label>
+          <select id="pDept">
+            <option>الباطنية</option>
+            <option>العناية المركزة</option>
+            <option>الطوارئ</option>
+            <option>النساء والتوليد</option>
+          </select>
+        </div>
+        <div style="display:flex; gap:10px; margin-top:20px;">
+          <button type="submit" class="btn" style="flex:1; justify-content: center;">حفظ التسجيل</button>
+          <button type="button" class="btn" style="background:#e2e8f0; color:#334155;" onclick="closeModal()">إلغاء</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <script>
+    // 1. Navigation Controller (Tabs Interactive)
+    function switchTab(tabId, element) {
+      document.querySelectorAll('.view-section').forEach(el => el.classList.remove('active'));
+      document.querySelectorAll('.nav-item').forEach(el => el.classList.remove('active'));
+      
+      document.getElementById(tabId).classList.add('active');
+      if(element) element.classList.add('active');
+
+      const titles = {
+        patients: "إدارة المرضى",
+        doctors: "طاقم الأطباء والاستشاريين",
+        appointments: "جدول المواعيد اليومية",
+        records: "السجلات الطبية الإلكترونية (EHR)",
+        billing: "إدارة الحسابات والفواتير",
+        pharmacy: "مخزون الأدوية والصيدلية",
+        reports: "التقارير والتحليلات Operational Dashboard"
+      };
+      document.getElementById('page-title').innerText = titles[tabId];
+    }
+
+    // Modals Handlers
+    function openEmergencyModal() { document.getElementById('emergencyModal').classList.add('active'); }
+    function closeEmergencyModal() { document.getElementById('emergencyModal').classList.remove('active'); }
+
+    function openModal() { document.getElementById('patientModal').classList.add('active'); }
+    function closeModal() { document.getElementById('patientModal').classList.remove('active'); }
+
+    // Patient Form Handler
+    document.getElementById('addPatientForm').addEventListener('submit', function(e) {
+      e.preventDefault();
+      const name = document.getElementById('pName').value;
+      const age = document.getElementById('pAge').value;
+      const condition = document.getElementById('pCondition').value;
+      const dept = document.getElementById('pDept').value;
+
+      const randomID = '#PT-' + Math.floor(1000 + Math.random() * 9000);
+
+      const newRow = `
+        <tr>
+          <td>${randomID}</td>
+          <td>${name}</td>
+          <td>${age}</td>
+          <td>${condition}</td>
+          <td>${dept}</td>
+          <td><span class="badge badge-success">منوم</span></td>
+        </tr>
+      `;
+
+      document.getElementById('patients-table-body').insertAdjacentHTML('afterbegin', newRow);
+      
+      let countEl = document.getElementById('counter-patients');
+      let currentVal = parseInt(countEl.innerText.replace(',', ''));
+      countEl.innerText = (currentVal + 1).toLocaleString();
+
+      closeModal();
+      this.reset();
+    });
+
+    // Background Canvas FX
+    const bgCanvas = document.getElementById('bg-canvas');
+    const bgCtx = bgCanvas.getContext('2d');
+    let particles = [];
+
+    function resizeBg() {
+      bgCanvas.width = window.innerWidth;
+      bgCanvas.height = window.innerHeight;
+    }
+    window.addEventListener('resize', resizeBg);
+    resizeBg();
+
+    for(let i = 0; i < 35; i++) {
+      particles.push({
+        x: Math.random() * bgCanvas.width,
+        y: Math.random() * bgCanvas.height,
+        radius: Math.random() * 1.5 + 1,
+        speedX: (Math.random() - 0.5) * 0.3,
+        speedY: (Math.random() - 0.5) * 0.3,
+        alpha: Math.random() * 0.3 + 0.1
+      });
+    }
+
+    function renderBg() {
+      bgCtx.clearRect(0, 0, bgCanvas.width, bgCanvas.height);
+      bgCtx.strokeStyle = 'rgba(2, 132, 199, 0.03)';
+      bgCtx.lineWidth = 1;
+      const step = 45;
+      for (let x = 0; x < bgCanvas.width; x += step) {
+        bgCtx.beginPath(); bgCtx.moveTo(x, 0); bgCtx.lineTo(x, bgCanvas.height); bgCtx.stroke();
+      }
+      for (let y = 0; y < bgCanvas.height; y += step) {
+        bgCtx.beginPath(); bgCtx.moveTo(0, y); bgCtx.lineTo(bgCanvas.width, y); bgCtx.stroke();
+      }
+
+      particles.forEach(p => {
+        p.x += p.speedX; p.y += p.speedY;
+        if(p.x < 0 || p.x > bgCanvas.width) p.speedX *= -1;
+        if(p.y < 0 || p.y > bgCanvas.height) p.speedY *= -1;
+
+        bgCtx.beginPath();
+        bgCtx.arc(p.x, p.y, p.radius, 0, Math.PI * 2);
+        bgCtx.fillStyle = `rgba(2, 132, 199, ${p.alpha})`;
+        bgCtx.fill();
+      });
+
+      requestAnimationFrame(renderBg);
+    }
+    renderBg();
+
+    // ECG Canvas Line FX
+    const ecgCanvas = document.getElementById('ecg-canvas');
+    const ecgCtx = ecgCanvas.getContext('2d');
+    let xOffset = 0;
+
+    function renderECG() {
+      ecgCanvas.width = ecgCanvas.parentElement.clientWidth;
+      ecgCanvas.height = ecgCanvas.parentElement.clientHeight;
+      
+      ecgCtx.clearRect(0, 0, ecgCanvas.width, ecgCanvas.height);
+      ecgCtx.beginPath();
+      ecgCtx.strokeStyle = '#10b981';
+      ecgCtx.lineWidth = 2;
+
+      let height = ecgCanvas.height;
+      let width = ecgCanvas.width;
+      let mid = height / 2;
+
+      ecgCtx.moveTo(0, mid);
+      for (let x = 0; x < width; x++) {
+        let pos = (x + xOffset) % 120;
+        let y = mid;
+        if (pos > 40 && pos < 48) y = mid - 10;
+        else if (pos >= 48 && pos < 56) y = mid + 12;
+        else if (pos >= 56 && pos < 64) y = mid - 18;
+        else if (pos >= 64 && pos < 72) y = mid + 4;
+
+        ecgCtx.lineTo(x, y);
+      }
+      ecgCtx.stroke();
+      xOffset += 2;
+      requestAnimationFrame(renderECG);
+    }
+    renderECG();
+  </script>
+</body>
+</html>
